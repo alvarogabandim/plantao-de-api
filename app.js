@@ -1,7 +1,8 @@
 /* Plantão de API · app.js
  * Desenha as telas, guarda o progresso e controla dicas, resposta, solução e retorno dos chamados. */
 
-const NIVEIS = ['Trainee', 'Júnior', 'Pleno'];
+const NIVEIS = ['Trainee', 'Transição', 'Júnior', 'Pleno'];
+const TITULOS = { 'Transição': 'De Trainee para Júnior' }; // nome maior na tela de início
 const DIAS_PARA_VOLTAR = 2;
 const MINIMO_LETRAS = 15; // tamanho mínimo de cada resposta
 const PERGUNTAS = [
@@ -9,12 +10,24 @@ const PERGUNTAS = [
   ['pista', 'Qual pista mostrou isso?'],
   ['resolver', 'Como resolver?']
 ];
-// Modelos de frase: aparecem embaixo de cada pergunta nos chamados Trainee
-const MODELOS = {
+// Perguntas extras: só aparecem se a solução do chamado tiver esses campos
+const EXTRAS = [
+  ['descartei', 'O que você descartou e por quê?'],
+  ['cliente', 'O que você responderia ao cliente?']
+];
+const perguntasDe = c => [...PERGUNTAS, ...EXTRAS.filter(([campo]) => c.solucao[campo])];
+// Ajuda embaixo de cada pergunta: frase pronta no Trainee, pergunta para pensar na Transição
+const MODELOS = { Trainee: {
   aconteceu: 'O que parou + a causa. "___ parou de funcionar porque ___."',
   pista: 'Onde você viu + o que viu. "Vi em ___ que ___."',
   resolver: 'Quem faz + o que faz + como confirmar. "Pedir a ___ que ___ e depois testar ___."'
-};
+}, 'Transição': {
+  aconteceu: 'Diga a causa que você confirmou, não a que o cliente supôs.',
+  pista: 'Quais provas mostram isso? Cite horário, código e texto do erro.',
+  resolver: 'Quem corrige? Como confirmar? Existe uma saída enquanto isso?',
+  descartei: 'Que outras causas pareciam possíveis? O que provou que não eram?',
+  cliente: 'Escreva a mensagem inteira, sem palavras técnicas: o que houve e o próximo passo.'
+} };
 const RESULTADOS = { acertei: 'Acertei', parte: 'Acertei em parte', errei: 'Errei' };
 
 const $ = (seletor, base = document) => base.querySelector(seletor);
@@ -78,19 +91,22 @@ function telaInicio() {
     const lista = CHAMADOS.filter(c => c.nivel === n);
     // Os que voltaram para refazer aparecem primeiro
     lista.sort((a, b) => (situacao(b.id).tipo === 'voltou') - (situacao(a.id).tipo === 'voltou'));
-    return `<section class="nivel"><h2>${n}</h2>${lista.length
+    return `<section class="nivel"><h2>${TITULOS[n] || n}</h2>${AULAS.filter(a => a.nivel === n).map(cartaoAula).join('')}${lista.length
       ? `<ul>${lista.map(cartao).join('')}</ul>`
       : '<p class="fraco">Em breve.</p>'}</section>`;
   };
-  const aula = progresso[AULA.id];
-  const situacaoAula = !aula ? 'Comece por aqui' : aula.fim ? 'Concluída: rever' : `Passo ${aula.passo + 1} de ${AULA.passos.length}`;
+  const cartaoAula = aula => {
+    const p = progresso[aula.id];
+    const estado = !p ? 'Começar' : p.fim ? 'Concluída: rever' : `Passo ${p.passo + 1} de ${aula.passos.length}`;
+    return `<a class="cartao aula" href="#/aula/${aula.id}">
+      <span class="cartao-texto"><strong>${limpar(aula.nome)} · ${limpar(aula.titulo)}</strong><span>${limpar(aula.resumo)}</span></span>
+      <span class="selo">${estado}</span></a>`;
+  };
   $('#tela').className = 'inicio';
   $('#tela').innerHTML = `
     <h1 tabindex="-1">Aprenda API resolvendo chamados</h1>
     <p class="intro">Você é o suporte da Rota Clara, uma empresa fictícia de entregas. Leia a mensagem do cliente, investigue e escreva o que descobriu. Tudo aqui é simulado.</p>
-    <a class="cartao aula" href="#/aula">
-      <span class="cartao-texto"><strong>Aula 0 · ${limpar(AULA.titulo)}</strong><span>Faça uma requisição, leia os logs e escreva um diagnóstico com ajuda.</span></span>
-      <span class="selo">${situacaoAula}</span></a>
+    ${AULAS.filter(a => !a.nivel).map(cartaoAula).join('')}
     ${NIVEIS.map(nivel).join('')}
     <p class="rodape">O progresso fica salvo só neste navegador. <button class="link" id="zerar">Zerar progresso</button></p>`;
   $('#zerar').onclick = () => {
@@ -103,7 +119,7 @@ function telaInicio() {
 
 /* ---------- Tela do chamado ---------- */
 
-// Área das três ferramentas, usada nos chamados e na Aula 0
+// Área das três ferramentas, usada nos chamados e nas aulas
 const CONSOLE = `<div class="console">
   <div class="abas" role="tablist" aria-label="Ferramentas">
     <button role="tab" id="aba-req" aria-controls="painel-req">Requisição</button>
@@ -115,7 +131,7 @@ const CONSOLE = `<div class="console">
   <div role="tabpanel" id="painel-docs" aria-labelledby="aba-docs" tabindex="0"></div>
 </div>`;
 
-// As ferramentas avisam aqui o que a pessoa fez. Só a Aula 0 usa esse aviso
+// As ferramentas avisam aqui o que a pessoa fez. Só as aulas usam esse aviso
 let aoAgir = () => {};
 
 // Lista de dados com botão de copiar
@@ -304,8 +320,8 @@ function desenharResposta(c) {
   $('#parte-responder').innerHTML = `<form class="card" id="resposta" novalidate>
     <h2>Seu diagnóstico</h2>
     <p class="fraco">Escreva com suas palavras. A solução modelo aparece depois.</p>
-    ${PERGUNTAS.map(([campo, rotulo]) => `<label for="r-${campo}">${rotulo}</label>
-      ${c.nivel === 'Trainee' ? `<p class="modelo-frase" id="m-${campo}">${MODELOS[campo]}</p>` : ''}
+    ${perguntasDe(c).map(([campo, rotulo]) => `<label for="r-${campo}">${rotulo}</label>
+      ${MODELOS[c.nivel] ? `<p class="modelo-frase" id="m-${campo}">${MODELOS[c.nivel][campo] || ''}</p>` : ''}
       <textarea id="r-${campo}" name="${campo}" rows="3" aria-describedby="m-${campo} e-${campo}">${limpar(p.respostas[campo] || '')}</textarea>
       <p class="erro" id="e-${campo}"></p>`).join('')}
     <button class="principal">Comparar com a solução</button>
@@ -320,7 +336,7 @@ function desenharResposta(c) {
   };
   form.onsubmit = e => {
     e.preventDefault();
-    const curtos = PERGUNTAS.filter(([campo]) => (p.respostas[campo] || '').trim().length < MINIMO_LETRAS);
+    const curtos = perguntasDe(c).filter(([campo]) => (p.respostas[campo] || '').trim().length < MINIMO_LETRAS);
     curtos.forEach(([campo]) => {
       $('#e-' + campo).textContent = 'Escreva pelo menos uma frase curta.';
       $('#r-' + campo).setAttribute('aria-invalid', 'true');
@@ -339,8 +355,8 @@ function desenharResposta(c) {
 function desenharComparacao(c, p) {
   $('#parte-responder').innerHTML = `<div class="card">
     <h2 tabindex="-1">Compare as respostas</h2>
-    <div class="comparar">${PERGUNTAS.map(([campo, rotulo]) => `<section><h3>${rotulo}</h3>
-      <div class="par"><div><h4>Sua resposta</h4><p class="sua">${limpar(p.respostas[campo])}</p></div>
+    <div class="comparar">${perguntasDe(c).map(([campo, rotulo]) => `<section><h3>${rotulo}</h3>
+      <div class="par"><div><h4>Sua resposta</h4><p class="sua">${limpar(p.respostas[campo] || '')}</p></div>
       <div class="modelo"><h4>Solução modelo</h4>${formatar(c.solucao[campo])}</div></div></section>`).join('')}</div>
     <h3>Como você foi?</h3>
     <div class="resultado">${Object.entries(RESULTADOS).map(([valor, nome]) =>
@@ -373,16 +389,16 @@ function textoRetorno(p) {
   return `Este chamado volta em ${dataBR(p.voltaEm)}, com os campos vazios.`;
 }
 
-/* ---------- Aula 0 ---------- */
+/* ---------- Aulas guiadas ---------- */
 
-function telaAula() {
+function telaAula(aula) {
   // Quem já terminou recomeça do primeiro passo
-  if (!progresso[AULA.id] || progresso[AULA.id].fim) progresso[AULA.id] = { passo: 0, escritas: {}, pedido: null };
-  const p = progresso[AULA.id];
-  p.passo = Math.min(p.passo, AULA.passos.length - 1);
+  if (!progresso[aula.id] || progresso[aula.id].fim) progresso[aula.id] = { passo: 0, escritas: {}, pedido: null };
+  const p = progresso[aula.id];
+  p.passo = Math.min(p.passo, aula.passos.length - 1);
   salvar();
 
-  document.title = 'Aula 0 · Plantão de API';
+  document.title = aula.nome + ' · Plantão de API';
   $('#tela').className = 'mesa tela-aula';
   $('#tela').innerHTML = `<section class="chamado"><article class="card" id="passo"></article></section>
     <section class="investigar" aria-label="Ferramentas">${CONSOLE}</section>`;
@@ -402,7 +418,7 @@ function telaAula() {
   };
 
   const concluir = () => {
-    const passo = AULA.passos[p.passo];
+    const passo = aula.passos[p.passo];
     concluido = true;
     $('#retorno-passo').innerHTML = passo.depois ? `<div class="feito"><strong>Feito.</strong>${formatar(passo.depois)}</div>` : '';
     $('#continuar').hidden = false;
@@ -412,7 +428,7 @@ function telaAula() {
     if ($('#passo').getBoundingClientRect().bottom < 80) avisar('Feito. Suba a página para continuar.');
   };
   const ajudar = () => {
-    const passo = AULA.passos[p.passo];
+    const passo = aula.passos[p.passo];
     if (passo.ajuda) $('#retorno-passo').innerHTML = `<div class="ajuda">${formatar(passo.ajuda)}</div>`;
   };
 
@@ -420,7 +436,7 @@ function telaAula() {
     Object.assign(feito, acao);
     if (acao.pedido) { p.pedido = acao.pedido; salvar(); }
     if (concluido || !$('#retorno-passo')) return;
-    const espera = AULA.passos[p.passo].espera || {};
+    const espera = aula.passos[p.passo].espera || {};
     if (cumpriu(espera)) concluir();
     else if ((espera.status && 'status' in acao) || ((espera.endereco || espera.cabecalho) && acao.saiuDoCampo && campoPreenchido(espera))) ajudar();
   };
@@ -437,14 +453,14 @@ function telaAula() {
   };
 
   function desenharPasso() {
-    const passo = AULA.passos[p.passo], espera = passo.espera, ultimo = p.passo === AULA.passos.length - 1;
+    const passo = aula.passos[p.passo], espera = passo.espera, ultimo = p.passo === aula.passos.length - 1;
     const pergunta = espera && espera.resposta, escrever = espera && espera.modelo;
     concluido = false;
     feito.status = null; // cada passo de envio pede um envio novo
     $('#passo').innerHTML = `
       <a class="voltar" href="#/">← Sair da aula</a>
-      <p class="fraco">Aula 0 · passo ${p.passo + 1} de ${AULA.passos.length}</p>
-      <progress max="${AULA.passos.length}" value="${p.passo + 1}" aria-label="Andamento da aula"></progress>
+      <p class="fraco">${limpar(aula.nome)} · passo ${p.passo + 1} de ${aula.passos.length}</p>
+      <progress max="${aula.passos.length}" value="${p.passo + 1}" aria-label="Andamento da aula"></progress>
       <h1 tabindex="-1">${limpar(passo.titulo)}</h1>
       <div>${formatar(passo.texto)}</div>
       ${passo.faca ? `<div class="faca"><strong>Sua vez</strong>${formatar(passo.faca)}</div>` : ''}
@@ -488,7 +504,7 @@ function telaAula() {
   }
 
   montarAbas();
-  montarFerramentas(AULA);
+  montarFerramentas(aula);
   // Ao voltar para a aula, devolve o que já estava preenchido
   if (p.pedido) {
     feito.pedido = p.pedido;
@@ -539,11 +555,12 @@ function errosNosChamados() {
   return erros;
 }
 
-// O endereço da página diz qual tela abrir: #/, #/aula ou #/chamado/nome-do-chamado
+// O endereço da página diz qual tela abrir: #/, #/aula/aula-0 ou #/chamado/nome-do-chamado
 function mostrarTela() {
   const id = decodeURIComponent(location.hash.replace('#/chamado/', ''));
   const chamado = CHAMADOS.find(c => c.id === id);
-  if (location.hash === '#/aula') telaAula();
+  const aula = AULAS.find(a => location.hash === '#/aula/' + a.id);
+  if (aula) telaAula(aula);
   else if (chamado) telaChamado(chamado);
   else telaInicio();
   desenharPlacar();

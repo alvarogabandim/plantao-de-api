@@ -36,6 +36,18 @@ O que você errou ou acertou em parte volta depois de 2 dias, com os campos vazi
 | O rastreio funciona, para e volta | Mercadinho Boa Praça |
 | A lista de entregas vem vazia | Ótica Boa Vista |
 
+## De Trainee para Júnior
+
+Esta etapa começa pela **Aula 1**, um tutorial curto sobre o que muda no jeito de pensar: separar fato de suposição, levantar hipóteses, mudar uma coisa por vez, medir o impacto e responder ao cliente.
+
+Depois vêm 3 chamados com menos ajuda. Os modelos de frase dão lugar a perguntas, e aparecem dois campos novos: o que você descartou e a resposta ao cliente.
+
+| Chamado | Cliente fictício |
+|---|---|
+| A chave venceu de novo | Armarinho Dois Pontos |
+| Estão faltando entregas na lista | Móveis Cedro |
+| O frete falha só em alguns pedidos | Casa do Violão |
+
 Os níveis Júnior e Pleno virão depois.
 
 ## Como adicionar um chamado
@@ -51,7 +63,7 @@ Os chamados ficam em [`chamados.js`](chamados.js), separados do código.
 | Campo | O que colocar |
 |---|---|
 | `id` | Nome único. Não mude depois, porque o progresso depende dele |
-| `nivel` | `Trainee`, `Júnior` ou `Pleno` |
+| `nivel` | `Trainee`, `Transição`, `Júnior` ou `Pleno` |
 | `titulo`, `cliente`, `mensagem` | O que aparece no chamado |
 | `agora` | Data e hora fictícias, como `2026-12-10 09:20:00` |
 | `explicacao` | Só o necessário para este chamado |
@@ -61,7 +73,7 @@ Os chamados ficam em [`chamados.js`](chamados.js), separados do código.
 | `logs` | Uma linha de texto por acontecimento |
 | `documentacao` | Blocos com `titulo` e, se quiser, `texto`, `exemplo` e `tabela` |
 | `dicas` | Da mais geral para a mais específica |
-| `solucao` | `aconteceu`, `pista` e `resolver` |
+| `solucao` | `aconteceu`, `pista` e `resolver`. Opcionais: `descartei` e `cliente`, que criam mais uma pergunta cada |
 | `depois` | Opcional. Algo para testar depois da solução |
 
 Exemplo do campo `api`:
@@ -98,7 +110,7 @@ Use sempre nomes, chaves e endereços inventados. Endereços terminados em `.exa
 | `index.html` | Base da página |
 | `estilo.css` | Visual, celular e modo escuro |
 | `chamados.js` | Textos e dados dos chamados |
-| `aula.js` | Passos da Aula 0 |
+| `aula.js` | Passos das aulas guiadas |
 | `simulador.js` | Faz o papel da API e decide a resposta |
 | `app.js` | Telas, dicas, respostas e progresso |
 | `fontes/` | Fontes Archivo e IBM Plex, com as licenças |

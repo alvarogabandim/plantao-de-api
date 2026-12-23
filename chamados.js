@@ -12,7 +12,7 @@ const CHAMADOS = [
   /* ------------------------------ CHAMADO 1 ------------------------------ */
   {
     id: 'rastreio-girassol',          // nome único, sem espaço nem acento. Não mude depois: o progresso usa ele
-    nivel: 'Trainee',                 // Trainee, Júnior ou Pleno
+    nivel: 'Trainee',                 // Trainee, Transição, Júnior ou Pleno
     titulo: 'O rastreio parou de funcionar',
     cliente: 'Loja Girassol',
     agora: '2026-12-10 09:20:00',     // data e hora de mentira em que o chamado acontece
@@ -760,6 +760,299 @@ A gente sabe que teve entrega concluída esta semana, os clientes até agradecer
     depois: {
       texto: 'Teste com o filtro certo e veja as duas entregas. Repare que o código é 200 nos dois casos: só o corpo da resposta mostra a diferença.',
       dados: [['Endereço certo', 'https://api.rotaclara.example/v1/entregas?situacao=entregue']]
+    }
+  },
+
+  /* ================== TRANSIÇÃO: DE TRAINEE PARA JÚNIOR ==================
+   * Aqui entram dois campos opcionais na solução: "descartei" e "cliente".
+   * Quando eles existem, a pergunta correspondente aparece no chamado. */
+
+  /* ------------------------------ CHAMADO 9 ------------------------------ */
+  {
+    id: 'chave-armarinho',
+    nivel: 'Transição',
+    titulo: 'A chave venceu de novo',
+    cliente: 'Armarinho Dois Pontos',
+    agora: '2027-02-23 09:30:00',
+
+    explicacao: `Aqui o cliente já chega com um diagnóstico pronto. Pode estar certo ou errado: trate como **hipótese** e teste.
+
+**Campo novo:** além de dizer a causa, escreva o que você **descartou** e o que provou isso.`,
+
+    termos: [
+      ['Hipótese', 'Causa possível que ainda precisa de teste.'],
+      ['Descartar', 'Provar que uma hipótese não é a causa.'],
+      ['Authorization', '"Autorização". Cabeçalho que leva a chave.']
+    ],
+
+    mensagem: `Bom dia. A chave venceu de novo, né? O rastreio parou ontem à tarde, igual da outra vez.
+
+Já até criei outra chave e coloquei no site, mas continua o erro. Ontem o nosso programador mexeu no site, mas foi só uma "limpeza no código". Podem liberar a chave aí?`,
+
+    dados: [
+      ['Endereço que o cliente usa', 'https://api.rotaclara.example/v1/rastreios/ADP-0420'],
+      ['Nome do cabeçalho que o site envia', 'Authorization'],
+      ['Valor do cabeçalho que o site envia', 'arm_ficticia_nova'],
+      ['Chave anterior (fictícia)', 'arm_ficticia_antiga']
+    ],
+
+    api: {
+      base: 'https://api.rotaclara.example',
+      chaves: { 'arm_ficticia_antiga': 'ativa', 'arm_ficticia_nova': 'ativa' },
+      respostas: [
+        { metodo: 'GET', caminho: '/v1/rastreios/ADP-0420', status: 200,
+          corpo: { codigo: 'ADP-0420', situacao: 'em transporte', cidade: 'Lagoa Mansa' } },
+        { metodo: 'GET', caminho: '/v1/rastreios/*', status: 404,
+          corpo: { erro: 'rastreio_nao_encontrado', mensagem: 'Não existe rastreio com este código.' } }
+      ]
+    },
+
+    logs: [
+      '2027-01-11 14:20:06  PAINEL chave criada  cliente=armarinho-dois-pontos  chave=...antiga',
+      '2027-02-22 11:48:32  GET /v1/rastreios/ADP-0418  200  cliente=armarinho-dois-pontos',
+      '2027-02-22 15:02:17  GET /v1/rastreios/ADP-0419  401  cliente=nao-identificado',
+      '2027-02-22 15:40:51  GET /v1/rastreios/GIR-3388  200  cliente=loja-girassol',
+      '2027-02-22 16:31:09  PAINEL chave criada  cliente=armarinho-dois-pontos  chave=...nova',
+      '2027-02-22 16:35:44  GET /v1/rastreios/ADP-0419  401  cliente=nao-identificado',
+      '2027-02-23 08:50:27  GET /v1/rastreios/ADP-0420  401  cliente=nao-identificado'
+    ],
+
+    documentacao: [
+      { titulo: 'Consultar um rastreio',
+        texto: 'Mostra onde está uma encomenda.',
+        exemplo: 'GET https://api.rotaclara.example/v1/rastreios/{codigo}' },
+      { titulo: 'Como enviar a chave',
+        texto: 'Toda requisição precisa do cabeçalho `Authorization`, com a palavra `Bearer`, um espaço e a chave.',
+        exemplo: 'Authorization: Bearer sua_chave_aqui' },
+      { titulo: 'Validade da chave',
+        texto: 'Cada chave vale **90 dias**, contados a partir do dia seguinte ao da criação. Criar uma chave nova não cancela a anterior.' },
+      { titulo: 'Códigos de status',
+        tabela: [
+          ['200', 'OK: deu certo.'],
+          ['401', 'Unauthorized (não autorizado): a chave não foi enviada, está errada, fora do formato ou não vale mais.'],
+          ['404', 'Not Found (não encontrado): o endereço ou o item não existe.']
+        ] }
+    ],
+
+    dicas: [
+      'Teste a hipótese do cliente: quando a chave anterior foi criada e até quando ela vale?',
+      'Monte a requisição exatamente como o site envia e leia o texto da resposta, não só o número.',
+      'Compare o valor do cabeçalho que o site envia com o exemplo da documentação. Mude só isso e teste de novo.'
+    ],
+
+    solucao: {
+      aconteceu: 'O rastreio parou porque, depois da mudança no código, o site passou a enviar a chave sem a palavra Bearer antes. As chaves estão válidas.',
+      pista: 'A resposta foi 401 com o texto "O cabeçalho Authorization está fora do formato esperado". O site envia só a chave, e a documentação pede Bearer, um espaço e a chave. O erro começou na tarde de 22/02, no dia em que o programador mexeu no site. Com Bearer, a mesma chave dá 200.',
+      descartei: 'Chave vencida: a anterior foi criada em 11/01/2027 e vale até 11/04/2027. Além disso, a chave nova deu o mesmo erro. API fora do ar: a Loja Girassol recebeu 200 às 15:40 do mesmo dia. Endereço errado: com o cabeçalho certo, ele responde 200.',
+      resolver: 'Pedir ao programador do site que volte a enviar Bearer, um espaço e a chave no cabeçalho Authorization. Depois, testar e confirmar o 200. Não é preciso criar mais chaves.'
+    },
+
+    depois: {
+      texto: 'Teste as duas chaves com `Bearer` antes: a nova e a anterior. As duas funcionam, e isso prova que nenhuma venceu.',
+      dados: [['Valor no formato certo', 'Bearer arm_ficticia_nova']]
+    }
+  },
+
+  /* ------------------------------ CHAMADO 10 ------------------------------ */
+  {
+    id: 'paginas-cedro',
+    nivel: 'Transição',
+    titulo: 'Estão faltando entregas na lista',
+    cliente: 'Móveis Cedro',
+    agora: '2027-03-02 17:10:00',
+
+    explicacao: `Quando uma lista é grande, a API não manda tudo de uma vez. Ela divide o resultado em **páginas**, como um livro, e avisa na resposta quantas existem.
+
+**Campo novo:** escreva a **resposta ao cliente**, em palavras comuns e com o próximo passo.`,
+
+    termos: [
+      ['Paginação', 'Divisão de uma lista grande em páginas.'],
+      ['pagina', 'Neste caso, o número da página que veio na resposta.'],
+      ['paginas', 'Neste caso, quantas páginas existem ao todo.']
+    ],
+
+    mensagem: `Oi, preciso de ajuda! Hoje despachamos 7 móveis e o nosso sistema só mostra 3. Cadê os outros 4? Foram extraviados?
+
+Sempre funcionou direitinho. Na semana passada apareceu tudo certo! Os clientes estão me cobrando.`,
+
+    dados: [
+      ['Endereço que o cliente usa', 'https://api.rotaclara.example/v1/entregas?data=2027-03-02'],
+      ['Chave do cliente (fictícia)', 'ced_ficticia_9h']
+    ],
+
+    api: {
+      base: 'https://api.rotaclara.example',
+      chaves: { 'ced_ficticia_9h': 'ativa' },
+      respostas: [
+        { metodo: 'GET', caminho: '/v1/entregas', quando: { data: '2027-03-02', pagina: /^1?$/ }, status: 200,
+          corpo: { total: 7, pagina: 1, paginas: 3, entregas: ['CED-0701', 'CED-0702', 'CED-0703'] } },
+        { metodo: 'GET', caminho: '/v1/entregas', quando: { data: '2027-03-02', pagina: '2' }, status: 200,
+          corpo: { total: 7, pagina: 2, paginas: 3, entregas: ['CED-0704', 'CED-0705', 'CED-0706'] } },
+        { metodo: 'GET', caminho: '/v1/entregas', quando: { data: '2027-03-02', pagina: '3' }, status: 200,
+          corpo: { total: 7, pagina: 3, paginas: 3, entregas: ['CED-0707'] } },
+        { metodo: 'GET', caminho: '/v1/entregas', quando: { data: '2027-02-24' }, status: 200,
+          corpo: { total: 2, pagina: 1, paginas: 1, entregas: ['CED-0698', 'CED-0699'] } },
+        { metodo: 'GET', caminho: '/v1/entregas', exige: ['data'], status: 200,
+          corpo: { total: 0, pagina: 1, paginas: 0, entregas: [] } }
+      ]
+    },
+
+    logs: [
+      '2027-02-24 17:05:20  GET /v1/entregas?data=2027-02-24  200  total=2  enviadas=2  cliente=moveis-cedro',
+      '2027-03-02 09:15:38  ENTREGA CED-0701 a CED-0707 registradas  cliente=moveis-cedro',
+      '2027-03-02 16:20:11  GET /v1/entregas?data=2027-03-02&pagina=1  200  total=5  enviadas=3  cliente=loja-girassol',
+      '2027-03-02 16:20:12  GET /v1/entregas?data=2027-03-02&pagina=2  200  total=5  enviadas=2  cliente=loja-girassol',
+      '2027-03-02 16:45:03  GET /v1/entregas?data=2027-03-02  200  total=7  enviadas=3  cliente=moveis-cedro',
+      '2027-03-02 16:58:47  GET /v1/entregas?data=2027-03-02  200  total=7  enviadas=3  cliente=moveis-cedro'
+    ],
+
+    documentacao: [
+      { titulo: 'Listar entregas do dia',
+        texto: 'Mostra as entregas de uma data. O parâmetro `data` é obrigatório.',
+        exemplo: 'GET https://api.rotaclara.example/v1/entregas?data=2027-01-08' },
+      { titulo: 'Páginas',
+        texto: 'Cada resposta traz até **3 entregas**. Para ver as próximas, acrescente `&pagina=` e o número. Sem isso, a API manda a página 1.\n\nO campo `total` diz quantas entregas existem, e `paginas` diz quantas páginas é preciso ler.',
+        exemplo: 'GET https://api.rotaclara.example/v1/entregas?data=2027-01-08&pagina=2' },
+      { titulo: 'Como enviar a chave',
+        texto: 'Toda requisição precisa do cabeçalho `Authorization`, com a palavra `Bearer`, um espaço e a chave.',
+        exemplo: 'Authorization: Bearer sua_chave_aqui' }
+    ],
+
+    dicas: [
+      'Leia todos os campos da resposta, não só a lista. Algum número combina com os 7 móveis?',
+      'Por que funcionava na semana passada? Compare o total daquele dia com o de hoje nos logs.',
+      'A Loja Girassol também tem mais de 3 entregas e vê todas. O que ela faz de diferente nos logs?'
+    ],
+
+    solucao: {
+      aconteceu: 'Nenhuma entrega sumiu. A API manda até 3 entregas por página, e o sistema do cliente só lê a primeira. Como hoje foram 7, as outras 4 ficaram nas páginas 2 e 3.',
+      pista: 'A resposta traz total 7, pagina 1 e paginas 3. Os logs mostram as 7 entregas registradas às 09:15. Na semana passada eram só 2, que cabiam em uma página, e por isso o problema não aparecia. A Loja Girassol pede pagina=1 e pagina=2 e recebe tudo.',
+      resolver: 'Pedir a quem cuida do sistema do cliente que leia todas as páginas, da 1 até o número que vem em paginas. Depois, conferir se aparecem as 7. Como contorno, passar agora ao cliente a lista completa: CED-0701 a CED-0707.',
+      cliente: `Olá! Pode ficar tranquilo: nada foi extraviado. As 7 entregas de hoje estão registradas, de CED-0701 a CED-0707.
+
+Nosso sistema envia listas grandes em partes, com até 3 entregas em cada uma, e o de vocês está lendo só a primeira parte. Na semana passada não deu para perceber porque eram só 2 entregas.
+
+Quem cuida do sistema de vocês precisa ajustá-lo para ler todas as partes. Posso enviar a instrução para essa pessoa. Enquanto isso, se precisar da situação de alguma entrega, me mande o código que eu consulto.`
+    },
+
+    depois: {
+      texto: 'Acrescente `&pagina=2` e depois `&pagina=3` ao endereço e encontre as 4 entregas que faltavam.',
+      dados: [['Endereço da página 2', 'https://api.rotaclara.example/v1/entregas?data=2027-03-02&pagina=2']]
+    }
+  },
+
+  /* ------------------------------ CHAMADO 11 ------------------------------ */
+  {
+    id: 'frete-violao',
+    nivel: 'Transição',
+    titulo: 'O frete falha só em alguns pedidos',
+    cliente: 'Casa do Violão',
+    agora: '2027-03-09 11:25:00',
+
+    explicacao: `Quando algo falha **só às vezes**, existe um padrão escondido. Compare os casos que funcionam com os que falham e procure o que eles têm de diferente.
+
+Lembre: **mude uma coisa por vez**. Este chamado junta tudo, então aparecem os dois campos novos.`,
+
+    termos: [
+      ['Padrão', 'O que os casos com falha têm em comum.'],
+      ['Reproduzir', 'Conseguir repetir a falha quando você quiser. É o que a equipe técnica mais precisa.'],
+      ['Contorno', 'Saída temporária até a correção ficar pronta.'],
+      ['Escalar', 'Passar o caso para a equipe técnica.']
+    ],
+
+    mensagem: `Olá! O cálculo de frete está maluco desde a semana passada: em alguns pedidos funciona, em outros dá erro. Não conseguimos entender.
+
+Achamos que é o CEP de alguns clientes. Já perdemos duas vendas de caixa de som grande por causa disso.`,
+
+    dados: [
+      ['Um pedido que funcionou', 'https://api.rotaclara.example/v1/fretes?cep=00000-000&peso=8'],
+      ['Um pedido que falhou', 'https://api.rotaclara.example/v1/fretes?cep=00000-111&peso=34'],
+      ['Chave do cliente (fictícia)', 'vio_ficticia_3t']
+    ],
+
+    api: {
+      base: 'https://api.rotaclara.example',
+      chaves: { 'vio_ficticia_3t': 'ativa' },
+      respostas: [
+        { metodo: 'GET', caminho: '/v1/fretes', exige: ['cep'], quando: { peso: /^(3[1-9]|4\d|50)$/ }, status: 500,
+          corpo: { erro: 'erro_interno', mensagem: 'Não foi possível concluir a operação.' },
+          log: 'ERRO fretes: faixa de peso nao encontrada na tabela de preços' },
+        { metodo: 'GET', caminho: '/v1/fretes', exige: ['cep'], quando: { peso: /^([1-9]|10)$/ }, status: 200,
+          corpo: { faixa: 'de 1 a 10 kg', preco: 24.9, prazo_em_dias: 4 } },
+        { metodo: 'GET', caminho: '/v1/fretes', exige: ['cep'], quando: { peso: /^(1[1-9]|2\d|30)$/ }, status: 200,
+          corpo: { faixa: 'de 11 a 30 kg', preco: 46.5, prazo_em_dias: 4 } },
+        { metodo: 'GET', caminho: '/v1/fretes', exige: ['cep', 'peso'], status: 400,
+          corpo: { erro: 'valor_invalido', mensagem: 'O peso precisa ser um número inteiro de 1 a 50.' } }
+      ]
+    },
+
+    logs: [
+      '2027-03-01 15:33:20  GET /v1/fretes?cep=00000-111&peso=35  200  cliente=casa-do-violao  req-71a0',
+      '2027-03-02 22:00:00  SISTEMA nova tabela de preços publicada',
+      '2027-03-03 10:12:41  GET /v1/fretes?cep=00000-111&peso=12  200  cliente=casa-do-violao  req-7244',
+      '2027-03-04 14:50:06  GET /v1/fretes?cep=00000-000&peso=42  500  cliente=casa-do-violao  req-72f1',
+      '2027-03-04 14:50:06  ERRO fretes: faixa de peso nao encontrada na tabela de preços  req-72f1',
+      '2027-03-08 16:21:15  GET /v1/fretes?cep=00000-000&peso=40  500  cliente=moveis-cedro  req-7480',
+      '2027-03-08 16:21:15  ERRO fretes: faixa de peso nao encontrada na tabela de preços  req-7480',
+      '2027-03-09 10:40:02  GET /v1/fretes?cep=00000-000&peso=8  200  cliente=casa-do-violao  req-74c5',
+      '2027-03-09 10:58:37  GET /v1/fretes?cep=00000-111&peso=34  500  cliente=casa-do-violao  req-74d2',
+      '2027-03-09 10:58:37  ERRO fretes: faixa de peso nao encontrada na tabela de preços  req-74d2'
+    ],
+
+    documentacao: [
+      { titulo: 'Calcular um frete',
+        texto: 'Devolve o preço e o prazo. `cep` e `peso` são obrigatórios. O peso é um número inteiro, **de 1 a 50 quilos**.',
+        exemplo: 'GET https://api.rotaclara.example/v1/fretes?cep=00000-000&peso=8' },
+      { titulo: 'Faixas de peso',
+        tabela: [
+          ['Leve', 'De 1 a 10 kg.'],
+          ['Média', 'De 11 a 30 kg.'],
+          ['Pesada', 'De 31 a 50 kg.']
+        ] },
+      { titulo: 'Frete calculado pelo suporte',
+        texto: 'Se o cálculo automático falhar, o suporte pode calcular o frete à mão no painel interno. O cliente recebe o valor em até 1 hora.' },
+      { titulo: 'Como enviar a chave',
+        texto: 'Toda requisição precisa do cabeçalho `Authorization`, com a palavra `Bearer`, um espaço e a chave.',
+        exemplo: 'Authorization: Bearer sua_chave_aqui' },
+      { titulo: 'Códigos de status',
+        tabela: [
+          ['200', 'OK: deu certo.'],
+          ['400', 'Bad Request (requisição inválida): falta uma informação ou ela não é aceita.'],
+          ['500', 'Internal Server Error (erro interno do servidor): falha do nosso lado. Acione a equipe técnica e informe o identificador da requisição (`req-...`).']
+        ] }
+    ],
+
+    dicas: [
+      'Os dois exemplos do cliente têm CEP e peso diferentes. Repita o que falhou, trocando só o CEP. Depois, só o peso.',
+      'Teste pesos cada vez mais próximos até achar onde a falha começa. Compare esse número com as faixas da documentação.',
+      'Nos logs, em 01/03 um frete de 35 kg funcionava. O que aconteceu entre esse dia e a primeira falha?'
+    ],
+
+    solucao: {
+      aconteceu: 'O cálculo falha para qualquer peso de 31 a 50 kg. A faixa pesada não é encontrada na tabela de preços do nosso sistema, provavelmente desde a nova versão publicada em 02/03. A requisição do cliente está certa.',
+      pista: 'Com 30 kg a resposta é 200, e com 31 kg é 500. O erro nos logs diz "faixa de peso nao encontrada na tabela de preços". Em 01/03, um frete de 35 kg dava 200. A nova tabela foi publicada em 02/03, às 22:00, e as falhas vêm depois.',
+      descartei: 'CEP: os dois CEPs funcionam com 8 kg e falham com 34 kg. Pedido inválido: a documentação aceita até 50 kg. Problema só deste cliente: a Móveis Cedro teve o mesmo erro com 40 kg.',
+      resolver: `Escalar para a equipe técnica. Registro modelo:
+
+**Problema:** o frete devolve erro 500 para pesos de 31 a 50 kg.
+**Início:** depois de 02/03/2027, 22:00, quando a nova tabela foi publicada. Primeira falha nos logs: 04/03, 14:50.
+**Como reproduzir:** GET /v1/fretes?cep=00000-000&peso=31 dá 500; com peso=30 dá 200.
+**Erro nos logs:** faixa de peso nao encontrada na tabela de preços.
+**Identificadores:** req-72f1, req-7480 e req-74d2.
+**Impacto:** Casa do Violão e Móveis Cedro, com vendas perdidas. Até 30 kg funciona.
+**Suspeita:** a faixa pesada ficou fora da nova tabela.
+
+Como contorno, calcular à mão os fretes acima de 30 kg.`,
+      cliente: `Olá! Encontrei o motivo, e a falha é nossa, não do CEP dos seus clientes. Desculpe pelas vendas perdidas.
+
+O cálculo está falhando para produtos de 31 a 50 kg, como as caixas de som grandes. Até 30 kg, ele funciona normalmente. Já estou passando o caso para a nossa equipe técnica, com todos os detalhes.
+
+Enquanto a correção não sai, me envie o CEP e o peso dos pedidos acima de 30 kg. Eu calculo o frete e respondo em até 1 hora. Aviso você assim que houver novidade.`
+    },
+
+    depois: {
+      texto: 'Confirme o limite exato: envie com 30 kg e depois com 31 kg, sem mudar o CEP. Esse par de testes é o que a equipe técnica precisa para repetir a falha.',
+      dados: [['Endereço que falha', 'https://api.rotaclara.example/v1/fretes?cep=00000-000&peso=31']]
     }
   }
 

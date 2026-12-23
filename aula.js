@@ -1,5 +1,6 @@
 /* Plantão de API · aula.js
- * Aula 0: um chamado inteiro, passo a passo.
+ * Aulas guiadas: um chamado inteiro, passo a passo.
+ * Aula 0: primeiro contato. Aula 1: passagem de Trainee para Júnior.
  *
  * Cada passo tem "titulo" e "texto". O resto é opcional:
  *   faca     o que a pessoa precisa fazer
@@ -12,8 +13,10 @@
  *   ajuda    aparece quando a tentativa ainda não deu certo
  *   depois   explicação que aparece quando o passo termina */
 
-const AULA = {
+const AULAS = [{
   id: 'aula-0',
+  nome: 'Aula 0',
+  resumo: 'Faça uma requisição, leia os logs e escreva um diagnóstico com ajuda.',
   titulo: 'Seu primeiro chamado, passo a passo',
   cliente: 'Floricultura Jasmim',
   agora: '2026-12-08 10:00:00',
@@ -184,4 +187,154 @@ Modelo: "Pedir a ___ que ___ e depois testar ___."`,
 
 Nos chamados, os modelos de frase aparecem embaixo de cada pergunta.` }
   ]
-};
+},
+
+/* ------------------------------ AULA 1 ------------------------------ */
+{
+  id: 'aula-1',
+  nome: 'Aula 1',
+  nivel: 'Transição',
+  titulo: 'O que muda de Trainee para Júnior',
+  resumo: 'Levante hipóteses, descarte causas, meça o impacto e responda ao cliente.',
+  cliente: 'Doceria Lua Cheia',
+  agora: '2027-02-16 10:30:00',
+
+  api: {
+    base: 'https://api.rotaclara.example',
+    chaves: { 'lua_ficticia_site': 'ativa', 'lua_ficticia_app': 'apagada' },
+    respostas: [
+      { metodo: 'GET', caminho: '/v1/pedidos/3305', status: 200,
+        corpo: { pedido: 3305, situacao: 'em transporte', itens: 2 } },
+      { metodo: 'GET', caminho: '/v1/pedidos/*', status: 404,
+        corpo: { erro: 'pedido_nao_encontrado', mensagem: 'Não existe pedido com este número.' } }
+    ]
+  },
+
+  logs: [
+    '2027-02-15 17:40:12  GET /v1/pedidos/3298  200  cliente=doceria-lua-cheia  origem=aplicativo',
+    '2027-02-15 18:05:33  PAINEL chave apagada  cliente=doceria-lua-cheia  chave=..._app  por=usuario-da-loja',
+    '2027-02-15 18:22:08  GET /v1/pedidos/3298  401  cliente=doceria-lua-cheia  origem=aplicativo',
+    '2027-02-16 09:10:45  GET /v1/pedidos/3305  200  cliente=doceria-lua-cheia  origem=site',
+    '2027-02-16 09:12:19  GET /v1/pedidos/3305  401  cliente=doceria-lua-cheia  origem=aplicativo',
+    '2027-02-16 09:15:02  GET /v1/pedidos/9310  200  cliente=cafe-serrano  origem=site',
+    '2027-02-16 10:02:51  GET /v1/pedidos/3305  401  cliente=doceria-lua-cheia  origem=aplicativo'
+  ],
+
+  documentacao: [
+    { titulo: 'Consultar um pedido',
+      texto: 'Mostra a situação de um pedido pelo número.',
+      exemplo: 'GET https://api.rotaclara.example/v1/pedidos/{numero}' },
+    { titulo: 'Chaves',
+      texto: 'O cliente pode ter várias chaves, uma para cada sistema. Uma chave apagada deixa de funcionar na hora e não pode ser recuperada.\n\nPara criar outra: **Painel > Integrações > Criar chave**.' },
+    { titulo: 'Códigos de status',
+      tabela: [
+        ['200', 'OK: deu certo.'],
+        ['401', 'Unauthorized (não autorizado): a chave não foi enviada, está errada ou não vale mais.'],
+        ['404', 'Not Found (não encontrado): o endereço ou o item não existe.']
+      ] }
+  ],
+
+  passos: [
+    { titulo: 'O que muda daqui para a frente',
+      texto: `Como Trainee, você aprendeu a **achar a pista**. O Júnior também precisa **mostrar que não é outra coisa** e cuidar do cliente até o fim.
+
+**Antes:** repetir o pedido, ler o erro e achar a causa.
+**Agora, também:**
+1. Duvidar com educação do que o cliente afirma.
+2. Pensar em mais de uma causa possível.
+3. Testar mudando uma coisa por vez.
+4. Medir quem foi afetado.
+5. Escrever a resposta ao cliente.
+
+Vamos usar os cinco em um chamado.` },
+
+    { titulo: 'Separe fato de suposição',
+      texto: `A Doceria Lua Cheia escreveu:
+
+"URGENTE! A API de vocês caiu! Nosso aplicativo não mostra nenhum pedido desde ontem à noite. Está tudo parado!"
+
+**Fato** é o que a pessoa viu. **Suposição** é o que ela concluiu. As duas ajudam, mas só o fato serve de ponto de partida.`,
+      faca: 'Escreva qual é o fato e qual é a suposição nessa mensagem.',
+      espera: { modelo: 'Fato: o aplicativo não mostra pedidos desde ontem à noite. Suposição: a API caiu e tudo está parado. Ainda preciso conferir.' },
+      depois: 'Não diga ao cliente que ele está errado. Só não comece a investigar pela conclusão dele.' },
+
+    { titulo: 'Levante hipóteses',
+      texto: `**Hipótese** é uma causa possível que você ainda vai testar. Pensar em duas ou três evita grudar na primeira ideia.
+
+Modelo: "Pode ser ___. Se for, vou ver ___."`,
+      faca: 'Escreva pelo menos duas causas possíveis e o que você veria em cada uma.',
+      espera: { modelo: '1. A API caiu: outros clientes também teriam erro. 2. O endereço está errado: daria 404, com qualquer chave. 3. A chave do aplicativo tem problema: daria 401, só com ela.' },
+      depois: 'Cada hipótese tem um sinal próprio. Agora é só procurar os sinais e riscar o que não combina.' },
+
+    { titulo: 'Hipótese 1: a API caiu?',
+      texto: 'Comece pela que afetaria mais gente. Se a API tivesse caído, ninguém receberia 200.',
+      faca: 'Abra a aba **Logs** e veja se alguém recebeu 200 hoje, dia 16/02.',
+      destaque: '#aba-logs',
+      espera: { aba: 'logs' },
+      depois: 'O Café Serrano recebeu 200 às 09:15, e até o site da própria doceria funcionou às 09:10. **A API não caiu.** Hipótese riscada, com prova.' },
+
+    { titulo: 'Descubra o tamanho do problema',
+      texto: 'O fim de cada linha mostra a **origem**: o sistema da doceria que fez o pedido. O cliente disse que está "tudo parado". Confira.',
+      faca: 'Qual das origens da doceria recebe 401?',
+      espera: { resposta: /\bapp\b|aplicativo/i },
+      ajuda: 'Olhe só as linhas da doceria com 401 e leia o que vem depois de "origem=".',
+      depois: 'Só o **aplicativo**. O site funciona. Isso muda a urgência e já dá ao cliente uma saída enquanto o problema não é corrigido.' },
+
+    { titulo: 'Hipótese 2: é o endereço?',
+      texto: 'O site e o aplicativo usam o mesmo endereço. Primeiro, teste com a chave do **site**, que funciona.',
+      faca: 'Monte a requisição na aba **Requisição** e clique em **Enviar**.',
+      dados: [['Endereço', 'https://api.rotaclara.example/v1/pedidos/3305'], ['Nome do cabeçalho', 'Authorization'], ['Valor com a chave do site', 'Bearer lua_ficticia_site']],
+      destaque: '#aba-req',
+      espera: { status: 200 },
+      ajuda: 'A resposta não foi 200. Confira o endereço, o nome do cabeçalho e o valor com `Bearer` e um espaço.',
+      depois: 'Deu 200, então o endereço está certo. **Hipótese 2 riscada.**' },
+
+    { titulo: 'Hipótese 3: é a chave?',
+      texto: `Agora troque **só a chave** e deixe todo o resto igual.
+
+Esta é a regra mais útil da investigação: **mude uma coisa por vez**. Se mudar duas e o resultado mudar, você não sabe qual foi a causa.`,
+      faca: 'Troque o valor do cabeçalho pela chave do aplicativo e clique em **Enviar**.',
+      dados: [['Valor com a chave do aplicativo', 'Bearer lua_ficticia_app']],
+      destaque: '#cabecalhos',
+      espera: { status: 401 },
+      ajuda: 'Ainda não deu 401. Mantenha o endereço e troque só o valor do cabeçalho.',
+      depois: 'Mesmo endereço, chave diferente, resultado diferente: 401. **O problema está na chave do aplicativo.**' },
+
+    { titulo: 'Pergunte mais um "por quê?"',
+      texto: '"A chave não funciona" ainda não é a causa. **Por que** ela parou? Sem isso, o problema pode voltar.',
+      faca: 'Nos logs, veja o que aconteceu com a chave do aplicativo em 15/02, às 18:05.',
+      destaque: '#aba-logs',
+      espera: { resposta: /apag|exclu|remov|delet/i },
+      ajuda: 'Procure a linha que começa com PAINEL e leia as palavras seguintes.',
+      depois: 'Ela foi **apagada** no painel por alguém da loja. Agora sim, essa é a causa. O primeiro 401 veio 17 minutos depois.' },
+
+    { titulo: 'Meça o impacto',
+      texto: `**Impacto** é o tamanho do estrago. Ele ajuda a decidir o que atender primeiro. Responda a quatro perguntas:
+
+Quem foi afetado? Desde quando? O que ainda funciona? Existe um **contorno**, ou seja, uma saída temporária?`,
+      faca: 'Escreva o impacto deste chamado.',
+      espera: { modelo: 'Só o aplicativo da Doceria Lua Cheia foi afetado, desde 15/02, depois das 18:05. O site da loja e os outros clientes funcionam. Contorno: consultar os pedidos pelo site até a chave ser trocada.' },
+      depois: 'É sério para este cliente, mas não é uma queda geral. Dizer isso com clareza evita acionar a equipe técnica à toa.' },
+
+    { titulo: 'Responda ao cliente',
+      texto: `O cliente não quer saber de 401. Ele quer saber **o que houve, o que fazer e quando volta**.
+
+**1.** Mostre que entendeu o problema.
+**2.** Explique a causa em palavras comuns, sem culpar ninguém.
+**3.** Diga o próximo passo e a saída temporária.`,
+      faca: 'Escreva a mensagem que você mandaria para a doceria.',
+      espera: { modelo: 'Olá! Entendo a urgência. Verifiquei que nosso sistema está no ar e que o site de vocês consulta os pedidos normalmente. O problema está só no aplicativo: a chave que ele usa foi apagada no painel ontem, às 18:05. Para voltar, crie uma chave nova em Painel > Integrações > Criar chave e peça a quem cuida do aplicativo que faça a troca. Enquanto isso, os pedidos podem ser vistos pelo site. Me avise quando trocar, para testarmos juntos.' },
+      depois: 'Repare no "foi apagada": diz o que houve sem apontar culpado. E a mensagem termina com um próximo passo claro.' },
+
+    { titulo: 'Seu novo jeito de pensar',
+      texto: `Antes de fechar um chamado, pergunte:
+
+**1.** Separei o que o cliente viu do que ele acha?
+**2.** Pensei em mais de uma causa?
+**3.** Consigo provar que as outras não são?
+**4.** Sei quem foi afetado e se há um contorno?
+**5.** O cliente vai entender a minha resposta?
+
+Nos próximos 3 chamados, os modelos de frase saem e entram perguntas. Também aparecem dois campos novos, um de cada vez: **o que você descartou** e **a resposta ao cliente**.` }
+  ]
+}];
