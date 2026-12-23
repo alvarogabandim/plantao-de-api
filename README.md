@@ -23,13 +23,18 @@ API é o jeito de um sistema pedir algo a outro. Um site de loja, por exemplo, u
 
 O que você errou ou acertou em parte volta depois de 2 dias, com os campos vazios. O progresso fica salvo só no navegador que você usou.
 
-## Chamados da primeira versão (nível Trainee)
+## Chamados (nível Trainee)
 
 | Chamado | Cliente fictício |
 |---|---|
 | O rastreio parou de funcionar | Loja Girassol |
 | Os pedidos sumiram do sistema | Papelaria Nuvem |
 | O frete não calcula | Café Serrano |
+| O relatório não abre | Livraria Ipê Azul |
+| A consulta de coletas dá erro | Bicicletaria Pedal Leve |
+| O botão de cancelar não funciona | Pet Shop Patinhas |
+| O rastreio funciona, para e volta | Mercadinho Boa Praça |
+| A lista de entregas vem vazia | Ótica Boa Vista |
 
 Os níveis Júnior e Pleno virão depois.
 
@@ -72,7 +77,17 @@ api: {
 }
 ```
 
-O `*` aceita qualquer texto naquele pedaço do endereço. Endereço fora da lista recebe 404 automaticamente. Se quiser, use `exige: ['cep']` para parâmetros obrigatórios e `log: 'texto'` para criar uma linha extra nos logs.
+O `*` aceita qualquer texto naquele pedaço do endereço. Endereço fora da lista recebe 404 automaticamente, e método fora da lista recebe 405.
+
+Uma resposta também pode ter estes campos opcionais:
+
+| Campo | Para que serve |
+|---|---|
+| `exige: ['cep']` | Parâmetros obrigatórios. Se faltar algum, a resposta é 400 |
+| `quando: { situacao: 'entregue' }` | Só vale se o parâmetro tiver esse valor |
+| `chave: 'chave_ficticia'` | Só vale para quem usar essa chave |
+| `segundos: [25, 59]` | Só vale nesse trecho de cada minuto, para falhas que vão e voltam |
+| `log: 'texto'` | Cria uma linha extra nos logs |
 
 Use sempre nomes, chaves e endereços inventados. Endereços terminados em `.example` são reservados para exemplos e não pertencem a ninguém.
 

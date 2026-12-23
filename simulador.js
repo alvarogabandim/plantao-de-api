@@ -37,19 +37,34 @@ function problemaNaChave(chaves, cabecalhos) {
   return existe && chaves[partes[1]] === 'ativa' ? null : 'A chave de acesso não foi aceita.';
 }
 
+// Condições opcionais de uma resposta: chave usada, valor de um parâmetro e trecho do minuto
+function respostaVale(r, chave, url, segundo) {
+  if (r.chave && r.chave !== chave) return false;
+  if (r.segundos && (segundo < r.segundos[0] || segundo > r.segundos[1])) return false;
+  return Object.entries(r.quando || {}).every(([nome, esperado]) => {
+    const valor = url.searchParams.get(nome) || '';
+    return esperado instanceof RegExp ? esperado.test(valor) : valor === esperado;
+  });
+}
+
 // Segue a mesma ordem de uma API comum: chave, endereço, método, parâmetros e resposta
-function decidirResposta(api, pedido, url) {
+function decidirResposta(api, pedido, url, hora) {
   const erro = (status, codigo, mensagem) => ({ status, corpo: { erro: codigo, mensagem } });
 
-  const chave = problemaNaChave(api.chaves, pedido.cabecalhos);
-  if (chave) return erro(401, 'nao_autorizado', chave);
+  const problema = problemaNaChave(api.chaves, pedido.cabecalhos);
+  if (problema) return erro(401, 'nao_autorizado', problema);
 
   const caminho = url.pathname.replace(/(.)\/$/, '$1'); // ignora a barra no final
   const doCaminho = api.respostas.filter(r => caminhoCombina(r.caminho, caminho));
   if (!doCaminho.length) return erro(404, 'rota_nao_encontrada', 'Este endereço não existe na API.');
 
-  const regra = doCaminho.find(r => r.metodo === pedido.metodo);
-  if (!regra) return erro(405, 'metodo_nao_permitido', `Este endereço não aceita ${pedido.metodo}.`);
+  const doMetodo = doCaminho.filter(r => r.metodo === pedido.metodo);
+  if (!doMetodo.length) return erro(405, 'metodo_nao_permitido', `Este endereço não aceita ${pedido.metodo}.`);
+
+  const autorizacao = pedido.cabecalhos.find(([nome]) => nome.trim().toLowerCase() === 'authorization');
+  const chave = autorizacao ? autorizacao[1].trim().split(/\s+/).pop() : '';
+  const regra = doMetodo.find(r => respostaVale(r, chave, url, Number(hora.slice(-2))));
+  if (!regra) return erro(404, 'nao_encontrado', 'Nada foi encontrado para este pedido.');
 
   const faltam = (regra.exige || []).filter(nome => !url.searchParams.get(nome));
   if (faltam.length) return erro(400, 'parametro_faltando', `Faltou informar: ${faltam.join(', ')}.`);
@@ -69,6 +84,9 @@ function horaDoTeste(agora, numero) {
  *   { status, corpo, cabecalhos, logs }            se a API respondeu */
 function enviarRequisicao(chamado, pedido, numero) {
   const api = chamado.api;
+  if (/^\s*(GET|POST|PUT|DELETE)\s/i.test(pedido.endereco)) {
+    return { aviso: 'Deixe só o endereço neste campo. A palavra antes dele é o método, que você escolhe na lista ao lado.' };
+  }
   let url;
   try { url = new URL(pedido.endereco.trim()); }
   catch { return { aviso: 'Endereço incompleto. Ele precisa começar com https:// e não pode ter espaços.' }; }
@@ -77,9 +95,9 @@ function enviarRequisicao(chamado, pedido, numero) {
     return { aviso: `Nenhum servidor respondeu em ${url.origin}. Compare o começo do endereço com o da documentação.` };
   }
 
-  const resposta = decidirResposta(api, pedido, url);
   const id = 'req-' + (0x9a00 + numero * 7).toString(16);
   const hora = horaDoTeste(chamado.agora, numero);
+  const resposta = decidirResposta(api, pedido, url, hora);
   const logs = [`${hora}  ${pedido.metodo} ${url.pathname}${url.search}  ${resposta.status}  origem=seu-teste  ${id}`];
   if (resposta.log) logs.push(`${hora}  ${resposta.log}  ${id}`);
 
