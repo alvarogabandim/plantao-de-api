@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Plantão de API</title>
+<meta name="description" content="Simulador de chamados de suporte para aprender API na prática, em português.">
+<meta name="theme-color" content="#1f4568">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%231f4568'/%3E%3Cpath d='M12 9l-6 7 6 7M20 9l6 7-6 7' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='square'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header class="topo">
+  <a class="marca" href="#/">Plantão de API</a>
+  <span id="placar" class="chip"></span>
+</header>
+
+<!-- O app.js desenha aqui a tela de início ou a tela do chamado -->
+<main id="tela"></main>
+<div id="aviso" class="aviso" role="status"></div>
+
+<noscript>Este simulador precisa do JavaScript ligado no navegador.</noscript>
+
+<script src="chamados.js"></script>
+<script src="aula.js"></script>
+<script src="simulador.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
