@@ -10,7 +10,7 @@ API é o jeito de um sistema pedir algo a outro. Um site de loja, por exemplo, u
 
 ## Como usar
 
-1. Baixe a pasta e abra o arquivo `index.html` no navegador. Não precisa instalar nada.
+1. Abra https://alvarogabandim.github.io/plantao-de-api/ no computador ou no celular. Se preferir, baixe a pasta e abra o arquivo `index.html`. Não precisa instalar nada.
 2. Comece pela **Aula 0**. Ela resolve um chamado inteiro com você, passo a passo, e ensina a escrever o diagnóstico.
 3. Escolha um chamado e leia a explicação e a mensagem do cliente.
 4. Investigue com as três ferramentas:
